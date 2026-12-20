@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>國語評量卷直式版型</title>
+<!--
+  國語評量卷直式版型（定版，2026-12-20 確認）
+  單一自包含 HTML：離線可開，不連網、不載入外部字型或程式庫。
+  用法：把題目貼進上方文字框 → 按「轉成 Word 檔」→
+  畫面出現已轉好的直式格式 → 按「複製」→
+  貼到正在 Word 編輯的檔案中（貼上時選「保留來源格式」），
+  格式不跑、題目可在 Word 裡繼續編輯（不用 PDF）。
+  複製內容是 Word 相容 HTML：固定欄寬表格、直書
+  （writing-mode:tb-rl／vertical-rl、mso-text-orientation:vertical）、
+  14pt、定版對齊，以富文字剪貼簿（text/html＋text/plain 備援）複製。
+  「下載 Word 檔（.docx）」保留為備援；若自動下載沒反應，
+  畫面會顯示備援下載連結，點它或右鍵另存。
+
+  ===== 行行對齊規格（核心，勿任意更動）=====
+  0. 考卷內文（題幹／選項／短文）14pt 定版；標題略大（20pt）。
+     14pt 時欄寬 26.6pt（約 9.38mm）、每帶 33 欄、題幹每欄 18 字，
+     選項每欄 16 字、段落每欄 21 字；預覽／PDF／Word 共用同一組數值。
+  1. B4 橫向（364mm × 257mm）；右側直式標題欄；
+     正文上下兩欄（兩帶），每帶直書、由右至左排欄。
+  2. 題號「1.」橫版正向（不隨直書旋轉），在欄頂。
+  3. 括號（　）在題號下方；括號下不空行，
+     題幹上移貼近括號約 0.15cm（--stem-up）。
+  4. 題幹首字距欄頂 = --stem-offset
+     （題號高＋括號高－0.15cm）。
+     題幹續欄 padding-top 同為 --stem-offset，
+     故續欄第一字與首欄題幹第一字頂部精確平齊，
+     續欄上方不留括號的空白、也不高出首欄。
+  5. 選項 ①②③④ 各占一欄；編號橫版正向，
+     padding-top 同為 --stem-offset：比括號低，
+     且與題幹首字平齊。
+  6. 選項文字在編號下 0.2 字（--opt-cont-down）開始；
+     選項續欄 padding-top =
+     --stem-offset＋編號高＋0.2 字，
+     即續欄下移約 0.2 字，與首欄選項第一字精確平齊。
+  7. 題與題之間留一欄寬的空白（.spacer）。
+  8. 頁碼在左下角方框內。
+  實作方式：JS 先把題幹／選項切成固定字數的欄，
+  每欄是獨立區塊，用 padding-top 控制起始高度，
+  不靠瀏覽器自然換欄，因此每一欄的頂部都可精確對齊。
+-->
+<style>
+:root{
+  --fs:14pt;                   /* 定版字級：考卷內文 14pt（JS 切換字級時同步改） */
+  --rows:18;                   /* 14pt 題幹每欄字數（JS 同步） */
+  --char:1.06em;               /* 一字直向推進量（含字距） */
+  --qno-h:1.15em;              /* 題號「1.」高度 */
+  --bracket-h:2.6em;           /* 括號（　）高度 */
+  --stem-up:0.15cm;            /* 題幹上移貼近括號 */
+  --stem-offset:calc(var(--qno-h) + var(--bracket-h) - var(--stem-up));
+  --optno-h:1.06em;            /* 選項編號 ① 高度 */
+  --opt-cont-down:0.2em;       /* 選項續欄下移量 */
+  --col-w:calc(var(--fs) * 1.9);            /* 一欄寬（含欄距） */
+  --band-h:calc(var(--stem-offset) + var(--rows) * var(--char));
+  --ink:#111;
+  --kai:"標楷體","DFKai-SB","BiauKai","KaiTi","楷體",serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e8e4da;color:var(--ink);
+  font-family:"Microsoft JhengHei","PingFang TC",sans-serif}
+/* ---------- 操作區（只在螢幕顯示，列印隱藏） ---------- */
+.toolbar{max-width:1180px;margin:18px auto;padding:16px 20px;
+  background:#fffdf7;border:2px solid #111;border-radius:16px}
+.toolbar h1{font-size:20px;margin:0 0 4px}
+.toolbar p{margin:4px 0 10px;font-size:13.5px;line-height:1.7;color:#444}
+.toolbar .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.toolbar label{font-size:13.5px;font-weight:700}
+.toolbar input[type=text]{font-size:14px;padding:6px 10px;
+  border:1.5px solid #999;border-radius:8px}
+#examTitle{width:340px}#examSub{width:220px}
+.toolbar textarea{width:100%;height:210px;font-size:14.5px;line-height:1.7;
+  padding:10px 12px;border:1.5px solid #999;border-radius:10px;
+  font-family:var(--kai)}
+.toolbar button,.toolbar select{font-size:14px;padding:7px 16px;cursor:pointer;
+  border:2px solid #111;border-radius:999px;background:#ffe9a8;font-weight:700}
+.toolbar button.primary{background:#ffb3c2}
+.toolbar button:hover{filter:brightness(1.05)}
+#status{font-size:13px;color:#555}
+#status.error{color:#b00020;font-weight:700}
+.toolbar button:disabled{opacity:.55;cursor:wait}
+.fallback{margin:10px 0;padding:12px 14px;background:#e8f7e8;
+  border:2px solid #2e7d32;border-radius:10px;font-size:14.5px;line-height:1.8}
+.fallback[hidden]{display:none}
+.fallback a{display:inline-block;margin:4px 8px 4px 0;padding:7px 16px;
+  border:2px solid #111;border-radius:999px;background:#b9e7b9;
+  color:#111;font-weight:700;text-decoration:none}
+.fallback a:hover{filter:brightness(1.05)}
+.spec{font-size:12.5px;background:#f4efe2;border-radius:10px;
+  padding:8px 14px;line-height:1.8}
+.warn{font-size:15px;font-weight:700;color:#8a1c1c;background:#ffe3e3;
+  border:2px solid #c0392b;border-radius:10px;padding:10px 14px;
+  line-height:1.7;margin:10px 0}
+/* ---------- 已轉好的 Word 格式（按「轉成 Word 檔」後出現） ---------- */
+.word-panel{margin:12px 0;padding:14px;background:#eef6ff;
+  border:2px solid #2b6cb0;border-radius:12px}
+.word-panel[hidden]{display:none}
+.word-panel h2{font-size:17px;margin:0 0 6px}
+.word-panel p{font-size:14px;line-height:1.8;color:#222}
+#btnCopyWord{background:#9ae6b4;font-size:16px;padding:9px 26px}
+#copyStatus{font-size:14px;font-weight:700;line-height:1.8}
+#copyStatus.error{color:#b00020}
+#wordPreview{margin-top:10px;padding:12px;background:#fff;
+  border:1.5px solid #999;border-radius:8px;overflow:auto}
+@media screen{#wordPreviewInner{zoom:.58}} /* 螢幕縮小看全貌，複製仍是 14pt */
+
+/* ---------- 試卷頁：B4 橫向 ---------- */
+/* 試卷預覽只供看版型：禁止選取複製，避免貼到 Word 後版型跑掉；
+   要貼到 Word 請按「轉成 Word 檔」→「複製」（見上方提示） */
+.pages{padding:10px 0 40px;user-select:none;-webkit-user-select:none}
+@media screen{.pages{zoom:.58}}   /* 螢幕預覽縮小，列印回復 100% */
+.page{position:relative;width:364mm;height:257mm;margin:0 auto 14mm;
+  padding:10mm 12mm;background:#fff;overflow:hidden;
+  display:flex;flex-direction:row-reverse;gap:5mm;
+  box-shadow:0 4px 24px rgba(0,0,0,.25);font-family:var(--kai)}
+/* 右側直式標題欄 */
+.title-col{flex:0 0 18mm;border-left:3px double #111;
+  display:flex;flex-direction:column;align-items:center;
+  padding:4mm 0;gap:6mm}
+.title-col .t-main{writing-mode:vertical-rl;text-orientation:upright;
+  font-size:20pt;font-weight:700;letter-spacing:.18em;line-height:1.5}
+.title-col .t-sub{writing-mode:vertical-rl;text-orientation:upright;
+  font-size:13pt;letter-spacing:.12em}
+.title-col .combine{text-combine-upright:all}
+.title-col .t-info{margin-top:auto;writing-mode:vertical-rl;
+  text-orientation:upright;font-size:12.5pt;letter-spacing:.1em;line-height:2}
+/* 正文：上下兩帶 */
+.bands{flex:1;display:flex;flex-direction:column;gap:7mm;min-width:0}
+.band{height:var(--band-h);display:flex;flex-direction:row-reverse;
+  justify-content:flex-start;align-items:stretch;position:relative}
+.band + .band{border-top:1px solid #bbb;padding-top:0}
+/* ---------- 欄：對齊的核心 ---------- */
+.col{flex:0 0 var(--col-w);width:var(--col-w);height:100%;
+  display:flex;flex-direction:column;align-items:center;
+  font-size:var(--fs);color:var(--ink)}
+.spacer{flex:0 0 calc(var(--col-w) * .55)}  /* 題間留白 */
+/* 直書文字段：已由 JS 切好字數，不再自然換欄 */
+.vtext{writing-mode:vertical-rl;text-orientation:upright;
+  font-size:var(--fs);line-height:1;letter-spacing:.06em;
+  white-space:nowrap}
+.vtext .combine{text-combine-upright:all} /* 數字橫版正向 */
+/* 題號：橫版正向，不旋轉 */
+.qno{height:var(--qno-h);line-height:var(--qno-h);
+  font-size:var(--fs);font-weight:700;text-align:center}
+/* 括號（　）：上下弧形，中間留作答空位 */
+.bracket{height:var(--bracket-h);display:flex;flex-direction:column;
+  align-items:center;justify-content:space-between}
+.bracket span{display:block;line-height:1;font-size:var(--fs);
+  transform:rotate(90deg)}        /* （ 開口朝下、） 開口朝上 */
+/* 題幹首欄：括號下不空行，再上移 0.15cm 貼近括號 */
+.col-stem-first .vtext{margin-top:calc(-1 * var(--stem-up))}
+/* 題幹續欄：頂部與首欄題幹第一字精確平齊 */
+.col-stem-cont{padding-top:var(--stem-offset)}
+/* 選項首欄：編號比括號低、與題幹首字平齊 */
+.col-opt{padding-top:var(--stem-offset)}
+.optno{height:var(--optno-h);line-height:var(--optno-h);
+  font-size:var(--fs);text-align:center}  /* ① 橫版正向 */
+/* 選項文字在編號下 0.2 字開始 */
+.col-opt .vtext{margin-top:var(--opt-cont-down)}
+/* 選項續欄：下移約 0.2 字，與首欄選項第一字精確平齊 */
+.col-opt-cont{padding-top:calc(var(--stem-offset)
+  + var(--optno-h) + var(--opt-cont-down))}
+/* 大題標題欄與一般段落欄：自欄頂開始 */
+.col-head .vtext{font-weight:700}
+.col-para{padding-top:0}
+/* 頁碼：左下角方框 */
+.page-num{position:absolute;left:10mm;bottom:7mm;
+  border:1.5px solid #111;padding:1mm 3.5mm;
+  font-size:12pt;line-height:1;background:#fff}
+/* 對齊輔助線（檢查用，列印不印）：紅線＝題幹首字／選項編號頂部 */
+body.show-guides .band::after{content:"";position:absolute;left:0;right:0;
+  top:var(--stem-offset);border-top:1.5px dashed #e33;pointer-events:none}
+body.show-guides .col{outline:1px dotted rgba(0,120,255,.35)}
+/* ---------- 列印：B4 橫向 ---------- */
+@page{size:364mm 257mm; /* B4 landscape */ margin:0}
+@media print{
+  body{background:#fff}
+  .toolbar{display:none}
+  .pages{padding:0;zoom:1}
+  .page{margin:0;box-shadow:none;page-break-after:always}
+  .page:last-child{page-break-after:auto}
+  body.show-guides .band::after{display:none}
+  body.show-guides .col{outline:none}
+}
+</style>
+</head>
+<body>
+
+<section class="toolbar">
+  <h1>國語評量卷直式版型</h1>
+  <p>把題目貼進下面文字框，按「轉成 Word 檔」，
+     畫面就會出現已轉好的直式格式；再按「複製」，
+     貼到你正在 Word 編輯的檔案中，就可以繼續編輯題目。</p>
+  <div class="warn">⚠ 請不要直接複製下方試卷預覽貼到 Word——那樣欄位會擠壓、
+    題幹續欄和選項會跑位。請按「轉成 Word 檔」→「複製」，
+    複製的是固定欄寬的 Word 直式格式；貼到 Word 時選「保留來源格式」，
+    版型就不會跑。</div>
+  <div class="row">
+    <label for="examTitle">卷名</label>
+    <input type="text" id="examTitle" value="四年級國語期末評量">
+    <label for="examSub">範圍</label>
+    <input type="text" id="examSub" value="第7～12課">
+    <label for="fontSize">字級</label>
+    <select id="fontSize">
+      <option value="13.5">13.5pt</option>
+      <option value="14" selected>14pt（定版）</option>
+      <option value="15.5">15.5pt</option>
+    </select>
+  </div>
+  <textarea id="input" spellcheck="false"></textarea>
+  <div class="row">
+    <button type="button" class="primary" id="btnConvertWord">轉成 Word 檔</button>
+    <button type="button" id="btnRender">解析並預覽</button>
+    <button type="button" id="btnSample">載入範例題</button>
+    <button type="button" id="btnWord">下載 Word 檔（.docx，備援）</button>
+    <button type="button" id="btnWordSaveAs">另存 Word 檔（選位置）</button>
+    <label><input type="checkbox" id="chkGuides"> 顯示對齊輔助線</label>
+    <span id="status" role="status" aria-live="polite"></span>
+  </div>
+  <div class="word-panel" id="wordPanel" hidden>
+    <h2>✅ 已轉好的 Word 格式</h2>
+    <p>下面就是轉好的直式格式（螢幕上縮小顯示，複製出去是 14pt）。
+       按「複製」後，到你正在 Word 編輯的檔案中貼上，
+       貼上時選<b>「保留來源格式」</b>（貼上選項的第一個圖示），
+       欄寬與對齊就會固定不跑。複製的是題目區，不含卷名與頁碼。</p>
+    <div class="row">
+      <button type="button" id="btnCopyWord">📋 複製</button>
+      <span id="copyStatus" role="status" aria-live="polite"></span>
+    </div>
+    <div id="wordPreview"><div id="wordPreviewInner"></div></div>
+  </div>
+  <div class="fallback" id="wordFallback" hidden>
+    <b>Word 檔已產生。</b>如果沒有自動開始下載，請點下面這個連結下載；
+    也可以在連結上按右鍵，選「另存連結為…」自己選儲存位置。<br>
+    <a id="wordLink" href="#" download>⬇ 點這裡下載 Word 檔（.docx）</a>
+    <a id="wordOpenLink" href="#" target="_blank" rel="noopener">在新分頁開啟 Word 檔</a><br>
+    <span id="wordFallbackNote"></span>
+    若點了還是沒反應（例如在預覽視窗裡開啟這個工具），
+    請先把這個 HTML 檔存到電腦，再用 Chrome 或 Edge 開啟後按下載。
+  </div>
+  <div class="spec">
+    <b>貼題目格式：</b>大題一行（如「一、選擇題」）；每題以「1.」開頭，
+    可加「（　）」；選項以 ①②③④ 開頭（也可寫 (1)(2)(3)(4)），
+    一行一個或全部接在同一行都可以；一般段落直接貼，空一行分段。<br>
+    <b>定版對齊（內文 14pt）：</b>題幹、選項、短文字級 14pt（標題略大）；
+    題號橫版、括號下不空行、題幹上移貼近括號約 0.15cm；
+    題幹續欄與首欄平齊；選項編號比括號低、與題幹首字平齊；
+    選項續欄下移約 0.2 字與首欄平齊。勾「對齊輔助線」可檢查紅線是否切齊每欄第一字。<br>
+    範例共 6 題，左側留白是正常的；貼上整份考卷會自動排滿上下兩欄並續到下一頁，草稿會自動存在這台裝置。<br>
+    <b>貼到 Word（主要流程）：</b>按「轉成 Word 檔」→ 出現已轉好的直式格式 →
+    按「複製」→ 貼到正在 Word 編輯的檔案，貼上時選「保留來源格式」。
+    複製內容是固定欄寬表格＋直書＋14pt 的 Word 相容格式，
+    每欄一個儲存格、位置以儲存格上距固定；不要直接複製下方試卷預覽（會跑版）。
+    在 Word 裡改字沒問題，但增刪文字後欄位不會自動重排，可能需要手動調整；
+    Word 檔案若不是 B4 橫向、或邊界太寬，表格可能超出頁面，
+    這時請改用備援的 .docx 下載。<br>
+    <b>Word 檔備援：</b>「下載 Word 檔（.docx，備援）」會產生可編輯的 .docx
+    （B4 橫向直書、上下兩帶，欄寬固定，右側第一欄是標題欄）。
+    若按下載沒反應，工具會顯示「點這裡下載 Word 檔」備援連結，
+    點它或右鍵另存即可；也可以用「另存 Word 檔（選位置）」自己選儲存位置。
+  </div>
+</section>
+
+<main class="pages" id="pages"></main>
+
+<script>
+"use strict";
+/* ===== 版型常數：必須與上方 CSS 變數一致 =====
+   ROWS：題幹每欄字數。選項每欄字數比題幹少，
+   因為選項欄頂要先扣掉編號高（1.06em）＋0.2 字下移，
+   換算約少 1.2 字，故取 ROWS-2，確保不溢出欄底。 */
+/* 14pt 定版：欄寬 = 14×1.9 = 26.6pt（約 9.38mm），每帶 33 欄；
+   題幹每欄 18 字（帶高約 111.3mm，兩帶＋間距約 229.5mm < 可用 237mm），
+   選項每欄 16 字、段落每欄 21 字，皆不溢出欄底。 */
+const LAYOUT = {
+  "13.5": { rows: 18 },
+  "14":   { rows: 18 },   /* 定版：考卷內文 14pt */
+  "15.5": { rows: 16 }
+};
+const OPT_MARKS = ["①","②","③","④","⑤","⑥"];
+/* 範例題：小芸題、勢力題、天馬行空長選項題（示範選項續欄對齊），
+   再加一般題、翻山越嶺題、地勢低窪題，示範上下兩帶排版。 */
+const SAMPLE = [
+"一、選擇題：每題只有一個正確答案，請將答案寫在（　）裡。",
+"1.（　）小芸在假日市集的攤位前寫介紹牌：「這盤義大利麵的醬汁香氣□□，麵條還有蝴蝶□□，真特別！」下列哪一組字依序填入空格後，字形都正確？",
+"①濃都、造型",
+"②濃都、造刑",
+"③濃郁、造型",
+"④濃郁、造刑",
+"2.（　）下列哪一個選項中的詞語使用正確？",
+"①這位醫生的勢力很好。",
+"②長時間閱讀要注意保護視力。",
+"③他的視力遍布全國。",
+"④我們要發揮眼睛的勢力。",
+"3.（　）下列哪一個選項中的「天馬行空」使用正確？",
+"①奶奶準備了天馬行空的晚餐，有魚有肉，非常豐盛。",
+"②國王過著天馬行空的生活，住在華麗的宮殿裡。",
+"③小文的想像天馬行空，寫出會飛的教室和說話的雲朵。",
+"④他走了天馬行空的路，經過許多地方才回到家鄉。",
+"4.（　）下列哪一個句子中的「一般」是「同樣、像……一樣」的意思？",
+"①一般來說，運動前要先暖身。",
+"②他每天做一般的作息安排。",
+"③一般情況下，雨天要帶雨具。",
+"④他的勇氣和英雄一般令人敬佩。",
+"5.（　）登山隊一路（　），走過許多高山和峽谷；為了趕路，他們每天（　），早出晚歸。",
+"①翻山越嶺；披星戴月",
+"②披星戴月；翻山越嶺",
+"③不約而同；翻山越嶺",
+"④一層一層；披星戴月",
+"6.（　）小宇在地圖上看到靠海村莊旁註明：「這裡地勢低窪，下雨後常積水。」一句中「地勢低窪」是什麼意思？",
+"①土地位置比較低，容易積水。",
+"②動作慢慢地進行，不慌不忙。",
+"③建造堤防，防止海水淹進來。",
+"④眼前所看到的景色和情形。"
+].join("\n");
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* 數字（含小數）橫版正向：包成 text-combine-upright */
+const vhtml = s => esc(s).replace(/\d+(?:\.\d+)?/g,
+  m => '<span class="combine">' + m + "</span>");
+
+/* ===== 解析貼上的題目 =====
+   回傳區塊陣列：{type:"head"|"para", text}
+   或 {type:"q", no, stem, options:[...]} */
+function parseInput(raw){
+  /* 選項若全擠在同一行，先在 ①～⑥ 前斷行 */
+  const text = raw.replace(/\r/g,"")
+    .replace(/([^\n])([①②③④⑤⑥])/g,"$1\n$2");
+  const blocks = [];
+  let cur = null;      /* 目前題目 */
+  let target = null;   /* 續行要接去哪：stem / option index / block */
+  let autoNo = 0;
+  const flushPara = () => { target = null; };
+  for (let line of text.split("\n")){
+    line = line.trim();
+    if (!line){ flushPara(); continue; }
+    let m;
+    /* 大題：一、 二、 … 或 # 開頭 */
+    if ((m = line.match(/^#\s*(.+)$/)) ||
+        (m = line.match(/^([一二三四五六七八九十]+、.+)$/))){
+      blocks.push({type:"head", text:m[1].trim()});
+      cur = null; target = null; continue;
+    }
+    /* 選項：①… 或 (1)… 或 1)…（須已在題目中） */
+    if (cur && (m = line.match(/^[①②③④⑤⑥]\s*(.*)$/) ||
+                (m = line.match(/^[（(]\s*[1-6]\s*[）)]\s*(.*)$/)) ||
+                (m = line.match(/^[1-6]\s*[)）]\s*(.*)$/)))){
+      cur.options.push(m[1].trim());
+      target = cur.options.length - 1; continue;
+    }
+    /* 題目：1.（　）題幹…（括號可省略） */
+    if (m = line.match(/^(\d+)\s*[.、．]\s*(?:[（(][\s　□]*[）)])?\s*(.*)$/)){
+      cur = {type:"q", no:parseInt(m[1],10), stem:m[2].trim(), options:[]};
+      autoNo = cur.no; blocks.push(cur); target = "stem"; continue;
+    }
+    /* 續行：接回目前的題幹／選項／段落 */
+    if (cur && target === "stem"){ cur.stem += line; continue; }
+    if (cur && typeof target === "number"){
+      cur.options[target] += line; continue; }
+    const last = blocks[blocks.length - 1];
+    if (last && last.type === "para" && target === "para"){
+      last.text += line;
+    } else {
+      blocks.push({type:"para", text:line});
+    }
+    cur = null; target = "para";
+  }
+  return blocks;
+}
+
+/* ===== 切欄：把文字切成每欄固定字數 =====
+   避頭點：，。？！、；：」』）… 不可落在欄首，
+   寧可讓前一欄多一字；「『（ 不可落在欄尾，移到下一欄。 */
+const NO_HEAD = "，。？！、；：」』）】…・";
+const NO_TAIL = "「『（【";
+function chunkText(text, cap){
+  const chars = Array.from(text.replace(/\s+/g,""));
+  const cols = [];
+  let i = 0;
+  while (i < chars.length){
+    let end = Math.min(i + cap, chars.length);
+    while (end < chars.length && NO_HEAD.includes(chars[end])) end++;
+    if (end < chars.length && end > i + 1 &&
+        NO_TAIL.includes(chars[end - 1])) end--;
+    cols.push(chars.slice(i, end).join(""));
+    i = end;
+  }
+  return cols.length ? cols : [""];
+}
+
+/* ===== 產生單一欄的 HTML（對齊靠 CSS class 的 padding-top） ===== */
+function colHTML(cls, inner){
+  return '<div class="col ' + cls + '">' + inner + "</div>";
+}
+function vtext(s){ return '<div class="vtext">' + vhtml(s) + "</div>"; }
+
+/* 一題 → 欄陣列：題幹首欄、題幹續欄…、各選項欄… */
+function questionCols(q, rows){
+  const cols = [];
+  const stemCols = chunkText(q.stem, rows);
+  stemCols.forEach((seg, idx) => {
+    if (idx === 0){
+      /* 首欄：題號（橫版）＋括號＋題幹（上移 0.15cm，不空行） */
+      cols.push(colHTML("col-stem-first",
+        '<div class="qno">' + q.no + '.</div>' +
+        '<div class="bracket"><span>（</span><span>）</span></div>' +
+        vtext(seg)));
+    } else {
+      /* 續欄：padding-top = --stem-offset，與首欄題幹平齊 */
+      cols.push(colHTML("col-stem-cont", vtext(seg)));
+    }
+  });
+  const optCap = rows - 2;   /* 扣編號高＋0.2 字下移 */
+  q.options.forEach((opt, oi) => {
+    chunkText(opt, optCap).forEach((seg, idx) => {
+      if (idx === 0){
+        /* 選項首欄：編號與題幹首字平齊（比括號低） */
+        cols.push(colHTML("col-opt",
+          '<div class="optno">' + (OPT_MARKS[oi] || "") + "</div>" +
+          vtext(seg)));
+      } else {
+        /* 選項續欄：下移約 0.2 字，與首欄選項第一字平齊 */
+        cols.push(colHTML("col-opt-cont", vtext(seg)));
+      }
+    });
+  });
+  return cols;
+}
+
+/* 大題／段落 → 欄陣列（自欄頂排，容量比題幹多約 3 字） */
+function blockCols(block, rows){
+  if (block.type === "q") return questionCols(block, rows);
+  const cap = rows + 3;
+  const cls = block.type === "head" ? "col-head" : "col-para";
+  return chunkText(block.text, cap).map(seg => colHTML(cls, vtext(seg)));
+}
+
+/* ===== 分帶分頁 =====
+   每帶可容欄數 = 正文寬 ÷ 欄寬。
+   正文寬 = 364 - 左右邊距 24 - 標題欄 18 - 間距 5 = 317mm；
+   欄寬 = 字級(pt) × 1.9 × 0.3528 mm/pt。
+   題目放不下本帶就整題移到下一帶；題目比一整帶還寬才拆欄。 */
+function paginate(blocks, rows, fsPt){
+  const perBand = Math.floor(317 / (fsPt * 1.9 * 0.3528));
+  const bands = [[]];            /* 每帶是欄 HTML 陣列 */
+  let used = 0;                  /* 本帶已用欄數（含題間空白） */
+  const newBand = () => { bands.push([]); used = 0; };
+  for (const block of blocks){
+    const cols = blockCols(block, rows);
+    const need = cols.length + (used > 0 ? 1 : 0); /* 題間留白 */
+    if (need > perBand - used && cols.length <= perBand) newBand();
+    if (used > 0 && bands[bands.length - 1].length){
+      bands[bands.length - 1].push('<div class="col spacer"></div>');
+      used += 0.55;
+    }
+    for (const c of cols){
+      if (used + 1 > perBand) newBand();
+      bands[bands.length - 1].push(c);
+      used += 1;
+    }
+  }
+  /* 兩帶一頁 */
+  const pages = [];
+  for (let i = 0; i < bands.length; i += 2)
+    pages.push([bands[i] || [], bands[i + 1] || []]);
+  return pages;
+}
+
+/* ===== Word（.docx）產生：離線單檔，不載入外部程式庫 =====
+   版型作法（與上方定版規格對應）：
+   - 節（section）textDirection=tbRl 直書、cols=2 上下兩帶；
+     不用儲存格文字方向（會旋轉），也不用浮動文字方塊（座標會被直書旋轉）。
+   - 每欄預先斷好、是一個段落；段落左縮排（w:ind w:left）
+     在直書就是「距欄頂」距離，用來補償對齊：
+     題幹續欄縮排 = 題號高＋括號高，與首欄題幹第一字平齊；
+     選項編號縮排同值（比括號低、與題幹首字平齊）；
+     選項續欄縮排再加編號高＋0.2 字下移，與首欄選項第一字平齊。
+   - 題號與數字用 eastAsianLayout vert（縱中橫）橫版正向，
+     並以字距補償到目標高度；括號下不空行，題幹緊接。
+   - 每頁右側第一欄是標題欄：上帶卷名＋範圍，下帶班級／座號／姓名
+     （縮排推到帶底）；頁碼在頁尾左下角方框（PAGE 欄位）。
+   - .docx 是 ZIP 包 OOXML；此處以不壓縮（store）方式自行組裝。 */
+const CRC_TABLE = (() => {
+  const t = new Int32Array(256);
+  for (let n = 0; n < 256; n++){
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[n] = c;
+  }
+  return t;
+})();
+function crc32(bytes){
+  let c = -1;
+  for (let i = 0; i < bytes.length; i++)
+    c = (c >>> 8) ^ CRC_TABLE[(c ^ bytes[i]) & 0xFF];
+  return (c ^ -1) >>> 0;
+}
+/* files: [{name, text}] → ZIP Uint8Array（store，無壓縮） */
+function zipStore(files){
+  const enc = new TextEncoder();
+  const chunks = [], central = [];
+  let offset = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255];
+  const u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const f of files){
+    const name = enc.encode(f.name), data = enc.encode(f.text);
+    const crc = crc32(data);
+    const local = [].concat(u32(0x04034b50), u16(20), u16(0x0800),
+      u16(0), u16(0), u16(0x21), u32(crc), u32(data.length),
+      u32(data.length), u16(name.length), u16(0));
+    chunks.push(new Uint8Array(local), name, data);
+    central.push([[].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800),
+      u16(0), u16(0), u16(0x21), u32(crc), u32(data.length),
+      u32(data.length), u16(name.length), u16(0), u16(0), u16(0),
+      u16(0), u32(0), u32(offset)), name]);
+    offset += local.length + name.length + data.length;
+  }
+  let cdSize = 0;
+  for (const c of central) cdSize += c[0].length + c[1].length;
+  const end = [].concat(u32(0x06054b50), u16(0), u16(0),
+    u16(files.length), u16(files.length), u32(cdSize), u32(offset), u16(0));
+  const out = new Uint8Array(offset + cdSize + end.length);
+  let p = 0;
+  for (const c of chunks){ out.set(c, p); p += c.length; }
+  for (const c of central){
+    out.set(new Uint8Array(c[0]), p); p += c[0].length;
+    out.set(c[1], p); p += c[1].length;
+  }
+  out.set(new Uint8Array(end), p);
+  return out;
+}
+const xesc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+  .replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* Word 單一 run：標楷體、字距 spacingPt、vert=縱中橫（橫版正向） */
+function wRun(text, szPt, opt){
+  opt = opt || {};
+  const spacing = opt.spacingPt != null ? opt.spacingPt : szPt * 0.06;
+  /* rPr 子元素順序依 OOXML schema（MS Word 對順序較嚴格）；
+     w:w=100 固定字寬比例，避免 Word 自動縮放字元寬度 */
+  let rpr = '<w:rFonts w:ascii="DFKai-SB" w:hAnsi="DFKai-SB" ' +
+    'w:eastAsia="標楷體" w:hint="eastAsia"/>' +
+    (opt.bold ? "<w:b/><w:bCs/>" : "") +
+    '<w:kern w:val="0"/>' +
+    '<w:sz w:val="' + Math.round(szPt * 2) + '"/>' +
+    '<w:szCs w:val="' + Math.round(szPt * 2) + '"/>' +
+    '<w:spacing w:val="' + Math.round(spacing * 20) + '"/>' +
+    '<w:w w:val="100"/>' +
+    '<w:lang w:eastAsia="zh-TW"/>';
+  if (opt.vert) rpr += '<w:eastAsianLayout w:vert="1" w:vertCompress="0"/>';
+  return "<w:r><w:rPr>" + rpr + '</w:rPr><w:t xml:space="preserve">' +
+    xesc(text) + "</w:t></w:r>";
+}
+/* 直書文字 runs：數字群組縱中橫，並以字距補償到約一字高 */
+function wText(text, szPt, bold, spacingEm){
+  const sp = spacingEm != null ? spacingEm : 0.06;
+  let out = "", last = 0;
+  const re = /\d+(?:\.\d+)?/g;
+  let m;
+  while ((m = re.exec(text))){
+    if (m.index > last)
+      out += wRun(text.slice(last, m.index), szPt,
+                  {bold, spacingPt:szPt * sp});
+    const width = szPt * 0.47 * m[0].length;
+    out += wRun(m[0], szPt, {bold, vert:true,
+      spacingPt: Math.max(0, szPt * (1 + sp) - width)});
+    last = m.index + m[0].length;
+  }
+  if (last < text.length)
+    out += wRun(text.slice(last), szPt, {bold, spacingPt:szPt * sp});
+  return out || wRun("　", szPt, {bold});
+}
+/* Word 一欄 = 一段落；indPt 是距欄頂距離（直書左縮排），
+   linePt 是欄寬（行高 exact），border 為左側雙線（標題欄） */
+function wPara(runs, fsPt, indPt, border){
+  /* border: true=標題欄左雙線；"band"=下帶上緣分隔線；"both"=兩者 */
+  let pBdr = "";
+  if (border){
+    pBdr = "<w:pBdr>";
+    if (border === true || border === "both")
+      pBdr += '<w:left w:val="double" w:sz="12" w:space="4" w:color="111111"/>';
+    if (border === "band" || border === "both")
+      pBdr += '<w:top w:val="single" w:sz="4" w:space="1" w:color="BBBBBB"/>';
+    pBdr += "</w:pBdr>";
+  }
+  /* 固定定位：keepLines 不拆欄、關閉自動中英間距，
+     避免 MS Word 自行調整段落位置；pPr 順序依 OOXML schema。
+     注意：不要加 snapToGrid=0，實測會讓整體欄位位移 */
+  return "<w:p><w:pPr><w:keepLines/><w:widowControl w:val=\"0\"/>" + pBdr +
+    '<w:autoSpaceDE w:val="0"/><w:autoSpaceDN w:val="0"/>' +
+    '<w:adjustRightInd w:val="0"/>' +
+    '<w:spacing w:before="0" w:after="0" w:line="' +
+    Math.round(fsPt * 1.9 * 20) + '" w:lineRule="exact"/>' +
+    '<w:ind w:left="' + Math.round(indPt * 20) + '" w:right="0"/>' +
+    "</w:pPr>" + runs + "</w:p>";
+}
+/* 題目／段落 → 欄描述（與 HTML 版同一套切欄字數） */
+function wordBlockCols(block, rows){
+  if (block.type !== "q"){
+    return chunkText(block.text, rows + 3)
+      .map(seg => ({kind:block.type, text:seg}));
+  }
+  const cols = [];
+  chunkText(block.stem, rows - 1).forEach((seg, i) =>
+    cols.push({kind: i === 0 ? "stemFirst" : "stemCont",
+               no:block.no, text:seg}));
+  block.options.forEach((opt, oi) =>
+    chunkText(opt, rows - 2).forEach((seg, i) =>
+      cols.push({kind: i === 0 ? "optFirst" : "optCont",
+                 mark:OPT_MARKS[oi] || "", text:seg})));
+  return cols;
+}
+/* Word 分帶分頁：每帶第一欄留給標題欄，故容量少一欄；
+   題間留一欄空白；題目放不下本帶就整題移到下一帶 */
+function paginateWord(blocks, rows, fsPt){
+  /* 上帶右側兩欄是卷名＋範圍，下帶右側一欄是班級／座號／姓名 */
+  const base = Math.floor(317 / (fsPt * 1.9 * 0.3528));
+  const capOf = bandIdx => base - (bandIdx % 2 === 0 ? 2 : 1);
+  const bands = [[]];
+  let used = 0;
+  const newBand = () => { bands.push([]); used = 0; };
+  for (const block of blocks){
+    const cols = wordBlockCols(block, rows);
+    const need = cols.length + (used > 0 ? 1 : 0);
+    if (need > capOf(bands.length - 1) - used &&
+        cols.length <= capOf(bands.length)) newBand();
+    if (used > 0 && bands[bands.length - 1].length){
+      bands[bands.length - 1].push({kind:"spacer"});
+      used += 1;
+    }
+    for (const c of cols){
+      if (used + 1 > capOf(bands.length - 1)) newBand();
+      bands[bands.length - 1].push(c);
+      used += 1;
+    }
+  }
+  const pages = [];
+  for (let i = 0; i < bands.length; i += 2)
+    pages.push([bands[i] || [], bands[i + 1] || []]);
+  return pages;
+}
+
+/* 一欄描述 → Word 段落（縮排補償見上方說明） */
+function wordColPara(col, fsPt, bandTop){
+  const bd = bandTop ? "band" : false;
+  const stemOff = fsPt * 4.07;              /* 題號1.15＋括號2.92 字 */
+  /* 續欄縮排經實測校正（範例題轉 PDF 量測字頂）：
+     題幹續欄比 stemOff 多 0.20 字，才與首欄題幹第一字平齊；
+     選項續欄多 0.36 字，才與首欄選項第一字平齊（編號字框較小） */
+  const stemContOff = stemOff + fsPt * 0.20;
+  const optTextOff = stemOff + fsPt * 1.62; /* 編號1.06＋下移0.2＋校正0.36 */
+  switch (col.kind){
+    case "spacer":
+      return wPara(wRun("　", fsPt), fsPt, 0, bd);
+    case "head":
+      return wPara(wText(col.text, fsPt, true), fsPt, 0, bd);
+    case "para":
+      return wPara(wText(col.text, fsPt, false), fsPt, 0, bd);
+    case "stemCont":   /* 續欄與首欄題幹第一字平齊 */
+      return wPara(wText(col.text, fsPt, false), fsPt, stemContOff, bd);
+    case "optFirst":   /* 編號比括號低、與題幹首字平齊 */
+      return wPara(wRun(col.mark, fsPt, {spacingPt:fsPt * 0.26}) +
+                   wText(col.text, fsPt, false), fsPt, stemOff, bd);
+    case "optCont":    /* 續欄下移，與首欄選項第一字平齊 */
+      return wPara(wText(col.text, fsPt, false), fsPt, optTextOff, bd);
+    default: {         /* stemFirst：題號橫版＋括號＋題幹不空行 */
+      const label = col.no + ".";
+      const qSz = label.length <= 2 ? fsPt : fsPt * 0.82;
+      const qno = wRun(label, qSz, {bold:true, vert:true,
+        spacingPt: Math.max(0, fsPt * 1.15 - qSz * 0.47 * label.length)});
+      const bracket = wRun("（", fsPt) +
+        wRun("　", fsPt * 0.8, {spacingPt:fsPt * 0.06}) +
+        wRun("）", fsPt, {spacingPt:0});
+      return wPara(qno + bracket + wText(col.text, fsPt, false), fsPt, 0, bd);
+    }
+  }
+}
+/* 組裝完整 .docx（回傳 Uint8Array） */
+function buildDocx(blocks, title, sub, fsPt, rows){
+  const mm = v => Math.round(v * 56.6929);   /* mm → twips */
+  const pages = paginateWord(blocks, rows, fsPt);
+  const info = "班級＿＿＿　座號＿＿＿　姓名＿＿＿＿＿";
+  /* 帶高 (257-8-8-6)/2 = 117.5mm；姓名欄縮排推到帶底 */
+  const infoInd = Math.max(0, 117.5 * 2.83465 -
+    Array.from(info).length * 12.5 * 1.1);
+  const titlePara = wPara(wText(title || "國語評量卷", 20, true, 0.18),
+    fsPt, 0, false);
+  const subPara = wPara(wText(sub || "　", 13, false, 0.12), fsPt, 0, true);
+  const infoPara = wPara(wText(info, 12.5, false, 0.1), fsPt, infoInd, true);
+  /* 每頁一個 section（nextPage 分節）：分欄版面用分頁符號
+     會被欄位平衡擠亂，改分節後每頁上下兩帶固定 */
+  const sectPr = nextPage => "<w:sectPr>" +
+    '<w:footerReference w:type="default" r:id="rId2"/>' +
+    (nextPage ? '<w:type w:val="nextPage"/>' : "") +
+    '<w:pgSz w:w="' + mm(364) + '" w:h="' + mm(257) +
+    '" w:orient="landscape"/>' +                     /* B4 橫向 */
+    '<w:pgMar w:top="' + mm(8) + '" w:right="' + mm(12) +
+    '" w:bottom="' + mm(8) + '" w:left="' + mm(12) +
+    '" w:header="0" w:footer="' + mm(4) + '" w:gutter="0"/>' +
+    /* 上下兩帶等寬固定（每帶 (257-8-8-6)/2 = 117.5mm，帶距 6mm）；
+       不明寫 w:col 寬度：直書節中各軟體解讀不一，反而會整體位移，
+       每欄寬度由段落行高 exact（字級×1.9）固定 */
+    '<w:cols w:num="2" w:space="' + mm(6) + '" w:equalWidth="1"/>' +
+    '<w:textDirection w:val="tbRl"/>' +              /* 直書由右至左 */
+    '<w:docGrid w:type="linesAndChars" w:linePitch="' +
+    Math.round(fsPt * 1.9 * 20) + '" w:charSpace="0"/></w:sectPr>';
+  let body = "";
+  pages.forEach((bands, pi) => {
+    body += titlePara + subPara +
+      bands[0].map(c => wordColPara(c, fsPt)).join("");
+    /* 分帶符號段落壓到最小行高，不占欄位、不擠動下一帶 */
+    body += '<w:p><w:pPr><w:spacing w:before="0" w:after="0" ' +
+      'w:line="20" w:lineRule="exact"/></w:pPr>' +
+      '<w:r><w:rPr><w:sz w:val="2"/></w:rPr>' +
+      '<w:br w:type="column"/></w:r></w:p>';
+    body += infoPara +
+      bands[1].map(c => wordColPara(c, fsPt)).join("");
+    if (pi < pages.length - 1)
+      body += "<w:p><w:pPr>" + sectPr(true) + "</w:pPr></w:p>";
+  });
+  const sect = sectPr(false);
+  const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/' +
+    'wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/' +
+    'officeDocument/2006/relationships"><w:body>' +
+    body + sect + "</w:body></w:document>";
+  const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:styles xmlns:w="http://schemas.openxmlformats.org/' +
+    'wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr>' +
+    '<w:rFonts w:ascii="DFKai-SB" w:hAnsi="DFKai-SB" w:eastAsia="標楷體"/>' +
+    '<w:sz w:val="' + Math.round(fsPt * 2) + '"/>' +
+    '<w:lang w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault></w:docDefaults>' +
+    '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">' +
+    '<w:name w:val="Normal"/></w:style></w:styles>';
+  /* 頁尾左下角方框頁碼（PAGE 欄位） */
+  const pageField = '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
+    '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>' +
+    '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' +
+    wRun("1", 12, {spacingPt:0}) +
+    '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+  const footerXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:ftr xmlns:w="http://schemas.openxmlformats.org/' +
+    'wordprocessingml/2006/main"><w:p><w:pPr>' +
+    '<w:pBdr><w:top w:val="single" w:sz="6" w:space="2" w:color="111111"/>' +
+    '<w:left w:val="single" w:sz="6" w:space="6" w:color="111111"/>' +
+    '<w:bottom w:val="single" w:sz="6" w:space="2" w:color="111111"/>' +
+    '<w:right w:val="single" w:sz="6" w:space="6" w:color="111111"/></w:pBdr>' +
+    '<w:spacing w:before="0" w:after="0" w:line="320" w:lineRule="exact"/>' +
+    '<w:ind w:left="0" w:right="' + mm(326) + '"/>' +
+    '<w:jc w:val="center"/></w:pPr>' + pageField + "</w:p></w:ftr>";
+  const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-' +
+    'package.relationships+xml"/><Default Extension="xml" ' +
+    'ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.' +
+    'openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    '<Override PartName="/word/styles.xml" ContentType="application/vnd.' +
+    'openxmlformats-officedocument.wordprocessingml.styles+xml"/>' +
+    '<Override PartName="/word/footer1.xml" ContentType="application/vnd.' +
+    'openxmlformats-officedocument.wordprocessingml.footer+xml"/>' +
+    '<Override PartName="/word/settings.xml" ContentType="application/vnd.' +
+    'openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/' +
+    'relationships"><Relationship Id="rId1" Type="http://schemas.' +
+    'openxmlformats.org/officeDocument/2006/relationships/officeDocument" ' +
+    'Target="word/document.xml"/></Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/' +
+    'relationships"><Relationship Id="rId1" Type="http://schemas.' +
+    'openxmlformats.org/officeDocument/2006/relationships/styles" ' +
+    'Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.' +
+    'openxmlformats.org/officeDocument/2006/relationships/footer" ' +
+    'Target="footer1.xml"/><Relationship Id="rId3" Type="http://schemas.' +
+    'openxmlformats.org/officeDocument/2006/relationships/settings" ' +
+    'Target="settings.xml"/></Relationships>';
+  /* 相容模式鎖定新版 Word 排版引擎，避免舊版相容排版擠壓欄位 */
+  const settingsXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:settings xmlns:w="http://schemas.openxmlformats.org/' +
+    'wordprocessingml/2006/main">' +
+    '<w:compat><w:compatSetting w:name="compatibilityMode" ' +
+    'w:uri="http://schemas.microsoft.com/office/word" w:val="15"/>' +
+    '</w:compat></w:settings>';
+  return zipStore([
+    {name:"[Content_Types].xml", text:contentTypes},
+    {name:"_rels/.rels", text:rels},
+    {name:"word/_rels/document.xml.rels", text:docRels},
+    {name:"word/document.xml", text:documentXml},
+    {name:"word/styles.xml", text:stylesXml},
+    {name:"word/footer1.xml", text:footerXml},
+    {name:"word/settings.xml", text:settingsXml}
+  ]);
+}
+/* ===== Word 下載 =====
+   舊版點了沒動作的可能原因：自動觸發的 <a> 點完立刻 remove()、
+   blob URL 太快 revoke，部分瀏覽器會取消下載；預覽視窗（iframe）
+   也可能擋自動下載且不報錯。故改為：
+   1. 按下立刻有反應（按鈕變「產生中…」、狀態列顯示進度）；
+   2. 產生後先把可見的備援下載連結放好並顯示，再嘗試自動下載，
+      自動下載被擋時老師可直接點備援連結或右鍵另存；
+   3. <a> 與 blob URL 延遲 60 秒才清除，不立刻 remove/revoke；
+   4. 任何錯誤都顯示在狀態列與備援區，不再靜默沒反應；
+   5. 另有「另存 Word 檔（選位置）」：支援 showSaveFilePicker 的
+      瀏覽器可自己選位置，不支援就退回備援連結。 */
+let lastWordUrl = null;
+function setStatus(msg, isError){
+  const st = $("status");
+  st.textContent = msg;
+  st.classList.toggle("error", !!isError);
+}
+function makeWordFile(){
+  render();
+  const raw = $("input").value.trim();
+  if (!raw) throw new Error("題目是空的，請先把題目貼進上方文字框。");
+  const fsPt = parseFloat($("fontSize").value);
+  const rows = LAYOUT[$("fontSize").value].rows;
+  const blocks = parseInput(raw);
+  if (!blocks.length)
+    throw new Error("解析不到題目，請確認貼上的格式（每題以「1.」開頭）。");
+  const bytes = buildDocx(blocks, $("examTitle").value.trim(),
+    $("examSub").value.trim(), fsPt, rows);
+  if (!bytes || bytes.length < 100)
+    throw new Error("Word 檔產生失敗（檔案太小），請重新按一次。");
+  const name = (($("examTitle").value.trim() || "國語評量卷") +
+    ($("examSub").value.trim() ? "（" + $("examSub").value.trim() + "）" : ""))
+    .replace(/[\\/:*?"<>|]/g, "") + ".docx";
+  const blob = new Blob([bytes], {type:
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+  return {bytes, name, blob};
+}
+/* 把備援連結放好並顯示，回傳 blob URL（保留到下次產生才釋放） */
+function prepareWordFallback(file){
+  if (lastWordUrl){
+    const old = lastWordUrl;
+    setTimeout(() => URL.revokeObjectURL(old), 60000);
+  }
+  const url = URL.createObjectURL(file.blob);
+  lastWordUrl = url;
+  const link = $("wordLink"), open = $("wordOpenLink");
+  link.href = url; link.download = file.name;
+  link.textContent = "⬇ 點這裡下載：" + file.name;
+  open.href = url; open.download = file.name;
+  $("wordFallbackNote").textContent =
+    "檔名：" + file.name + "（備援檔，可直接在 Word 裡編輯題目）。";
+  $("wordFallback").hidden = false;
+  return url;
+}
+function triggerDownload(url, name){
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  /* 不要立刻 remove：部分瀏覽器會因此取消下載，延遲清除 */
+  setTimeout(() => a.remove(), 60000);
+}
+function wordError(err){
+  const msg = (err && err.message) ? err.message : String(err);
+  setStatus("⚠ Word 檔產生失敗：" + msg, true);
+  $("wordFallbackNote").textContent = "產生失敗原因：" + msg;
+  $("wordFallback").hidden = false;
+}
+function downloadWord(){
+  const btn = $("btnWord"), oldText = btn.textContent;
+  btn.disabled = true; btn.textContent = "產生 Word 檔中…";
+  setStatus("正在產生 Word 檔…");
+  try{
+    const file = makeWordFile();
+    const url = prepareWordFallback(file);   /* 先放好備援連結 */
+    triggerDownload(url, file.name);         /* 再嘗試自動下載 */
+    setStatus("已開始下載 Word 檔：" + file.name +
+      "；若沒有下載，請點下方綠色備援連結。");
+  }catch(err){
+    wordError(err);
+  }finally{
+    btn.disabled = false; btn.textContent = oldText;
+  }
+}
+async function saveWordAs(){
+  const btn = $("btnWordSaveAs"), oldText = btn.textContent;
+  btn.disabled = true; btn.textContent = "產生 Word 檔中…";
+  setStatus("正在產生 Word 檔…");
+  try{
+    const file = makeWordFile();
+    const url = prepareWordFallback(file);
+    if (window.showSaveFilePicker){
+      const handle = await window.showSaveFilePicker({
+        suggestedName: file.name,
+        types: [{description: "Word 文件",
+          accept: {"application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"]}}]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(file.blob);
+      await writable.close();
+      setStatus("已另存 Word 檔：" + file.name + "，可直接開啟編輯。");
+    }else{
+      /* 不支援選位置：退回備援連結（可右鍵另存選位置） */
+      triggerDownload(url, file.name);
+      setStatus("這個瀏覽器不支援直接選儲存位置，已改用下載：" +
+        file.name + "；也可以在下方綠色連結上按右鍵選「另存連結為…」。");
+    }
+  }catch(err){
+    if (err && err.name === "AbortError"){
+      setStatus("已取消另存；Word 檔已產生好，可點下方綠色連結下載。");
+    }else{
+      wordError(err);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = oldText;
+  }
+}
+
+/* ===== 轉成 Word 格式 → 複製貼到 Word（主要流程） =====
+   複製內容是 Word 相容 HTML：每帶一個固定欄寬表格，每欄一個儲存格，
+   儲存格直書（writing-mode:tb-rl 為 Word 認得的寫法，vertical-rl
+   給瀏覽器預覽；mso-text-orientation:vertical 供 Word 直書），
+   內文 14pt、標楷體，欄寬固定 26.6pt（14×1.9）。
+   定版對齊靠儲存格 padding-top（距欄頂距離，數值與 .docx 版
+   經實測校正的縮排相同）：題幹續欄與首欄題幹第一字平齊；
+   選項編號比括號低、與題幹首字平齊；選項續欄下移與首欄平齊；
+   題號橫版（text-combine-upright）；括號下不空行，題幹緊接。
+   表格儲存格在 HTML 中由左至右排列，故欄位反序放入，
+   第一欄落在最右邊，符合直書由右至左；表格靠右對齊，
+   貼到 Word 後第一欄貼齊右邊界。只複製題目區，不含卷名／頁碼。 */
+function paginateClipCols(blocks, rows, fsPt){
+  const perBand = Math.floor(317 / (fsPt * 1.9 * 0.3528));
+  const bands = [[]];
+  let used = 0;
+  const newBand = () => { bands.push([]); used = 0; };
+  for (const block of blocks){
+    const cols = wordBlockCols(block, rows);
+    const need = cols.length + (used > 0 ? 1 : 0);
+    if (need > perBand - used && cols.length <= perBand) newBand();
+    if (used > 0 && bands[bands.length - 1].length){
+      bands[bands.length - 1].push({kind:"spacer"});
+      used += 1;
+    }
+    for (const c of cols){
+      if (used + 1 > perBand) newBand();
+      bands[bands.length - 1].push(c);
+      used += 1;
+    }
+  }
+  return bands.filter(b => b.length);
+}
+const pt = v => (Math.round(v * 100) / 100) + "pt";
+function clipCellHTML(col, fsPt){
+  const colW = fsPt * 1.9;                    /* 14pt → 26.6pt */
+  const stemOff = fsPt * 4.07;                /* 題號＋括號高（同 docx） */
+  const padTop = {
+    spacer:0, head:0, para:0, stemFirst:0,
+    stemCont: stemOff + fsPt * 0.20,          /* 續欄與首欄題幹平齊 */
+    optFirst: stemOff,                        /* 編號比括號低、齊題幹 */
+    optCont: stemOff + fsPt * 1.62            /* 續欄下移齊首欄選項 */
+  }[col.kind] || 0;
+  const font = "font-family:'標楷體','DFKai-SB',serif;" +
+    "font-size:" + pt(fsPt) + ";color:#111111;";
+  let inner;
+  if (col.kind === "spacer") inner = "&nbsp;";
+  else if (col.kind === "stemFirst"){
+    /* 題號橫版＋括號＋題幹緊接，括號下不空行 */
+    inner = '<span style="font-weight:bold;letter-spacing:0;' +
+      'text-combine-upright:all;-webkit-text-combine:horizontal;' +
+      'mso-text-orientation:horizontal;">' + col.no + ".</span>" +
+      "（" + '<span style="font-size:' + pt(fsPt * 0.8) + ';">　</span>' +
+      "）" + vhtml(col.text);
+  } else if (col.kind === "optFirst"){
+    inner = '<span style="letter-spacing:' + pt(fsPt * 0.26) + ';">' +
+      esc(col.mark) + "</span>" + vhtml(col.text);
+  } else if (col.kind === "head"){
+    inner = '<span style="font-weight:bold;">' + vhtml(col.text) + "</span>";
+  } else inner = vhtml(col.text);
+  return '<td width="' + Math.round(colW * 1.333) + '" style="' +
+    "width:" + pt(colW) + ";min-width:" + pt(colW) +
+    ";max-width:" + pt(colW) + ";height:" + pt(fsPt * 22.5) + ";" +
+    "padding:" + pt(padTop) + " 0 0 0;margin:0;border:none;" +
+    "mso-border-alt:none;vertical-align:top;text-align:left;" +
+    "white-space:nowrap;writing-mode:tb-rl;writing-mode:vertical-rl;" +
+    "text-orientation:upright;mso-text-orientation:vertical;" +
+    font + "line-height:" + pt(colW) +
+    ";mso-line-height-rule:exactly;letter-spacing:" + pt(fsPt * 0.06) +
+    ';"><p style="margin:0;padding:0;' +
+    "writing-mode:tb-rl;writing-mode:vertical-rl;" +
+    "text-orientation:upright;mso-text-orientation:vertical;" +
+    font + "line-height:" +
+    pt(colW) + ';mso-line-height-rule:exactly;">' + inner + "</p></td>";
+}
+/* 區塊 → {html（剪貼簿用）, preview（畫面預覽）, plain（純文字備援）} */
+function buildWordClipboard(blocks, fsPt, rows){
+  const colW = fsPt * 1.9;
+  const bands = paginateClipCols(blocks, rows, fsPt);
+  const tables = bands.map(cols => {
+    const totalW = colW * cols.length;
+    /* 欄位反序：第一欄在最右邊（直書由右至左） */
+    const cells = cols.slice().reverse()
+      .map(c => clipCellHTML(c, fsPt)).join("");
+    return '<table border="0" cellspacing="0" cellpadding="0" align="right" ' +
+      'style="width:' + pt(totalW) + ";table-layout:fixed;" +
+      "mso-table-layout-alt:fixed;border-collapse:collapse;border:none;" +
+      "mso-table-lspace:0pt;mso-table-rspace:0pt;margin-left:auto;" +
+      'margin-right:0;"><tr style="height:' + pt(fsPt * 22.5) +
+      ';mso-height-rule:exactly;">' + cells + "</tr></table>";
+  });
+  const sep = '<p style="margin:0;padding:0;font-size:6pt;' +
+    'line-height:6pt;mso-line-height-rule:exactly;">&nbsp;</p>';
+  const preview = tables.join(sep);
+  const html = "<html><head><meta charset=\"utf-8\"></head><body>" +
+    "<!--StartFragment-->" + preview + "<!--EndFragment--></body></html>";
+  const plain = blocks.map(b => {
+    if (b.type === "q")
+      return b.no + ".（　）" + b.stem + "\n" +
+        b.options.map((o, i) => (OPT_MARKS[i] || "") + o).join("\n");
+    return b.text;
+  }).join("\n");
+  return {html, preview, plain, bandCount:bands.length};
+}
+let convertedWord = null;   /* 最近一次「轉成 Word 檔」的結果 */
+function setCopyStatus(msg, isError){
+  const el = $("copyStatus");
+  el.textContent = msg;
+  el.classList.toggle("error", !!isError);
+}
+/* 按「轉成 Word 檔」：出現已轉好的直式格式，等老師按「複製」 */
+function convertWord(){
+  render();
+  const raw = $("input").value.trim();
+  if (!raw){
+    setStatus("⚠ 題目是空的，請先把題目貼進上方文字框。", true);
+    return false;
+  }
+  const fsPt = parseFloat($("fontSize").value);
+  const rows = LAYOUT[$("fontSize").value].rows;
+  const blocks = parseInput(raw);
+  if (!blocks.length){
+    setStatus("⚠ 解析不到題目，請確認貼上的格式（每題以「1.」開頭）。", true);
+    return false;
+  }
+  convertedWord = buildWordClipboard(blocks, fsPt, rows);
+  $("wordPreviewInner").innerHTML = convertedWord.preview;
+  $("wordPanel").hidden = false;
+  const qCount = blocks.filter(b => b.type === "q").length;
+  setCopyStatus("已轉好（" + qCount + " 題、" + convertedWord.bandCount +
+    " 帶）。請按「複製」，再貼到 Word 並選「保留來源格式」。");
+  setStatus("已轉成 Word 格式，請按下方「複製」。");
+  $("wordPanel").scrollIntoView({behavior:"smooth", block:"start"});
+  return true;
+}
+/* 按「複製」：富文字剪貼簿 text/html＋text/plain 備援；
+   不支援 ClipboardItem 時退回 execCommand 選取複製，
+   再不行就選取預覽區請老師按 Ctrl+C。成功／失敗都有提示。 */
+async function copyWord(){
+  if (!convertedWord && !convertWord()) return;
+  const btn = $("btnCopyWord"), oldText = btn.textContent;
+  btn.disabled = true; btn.textContent = "複製中…";
+  const okMsg = "✅ 已複製！到你正在編輯的 Word 檔案貼上，" +
+    "貼上時選「保留來源格式」，格式就不會跑。";
+  try{
+    if (navigator.clipboard && window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([convertedWord.html],
+          {type:"text/html"}),
+        "text/plain": new Blob([convertedWord.plain],
+          {type:"text/plain"})
+      })]);
+      setCopyStatus(okMsg);
+      return;
+    }
+    throw new Error("ClipboardItem not supported");
+  }catch(err1){
+    try{
+      const holder = document.createElement("div");
+      holder.contentEditable = "true";
+      holder.style.cssText = "position:fixed;left:-99999px;top:0;";
+      holder.innerHTML = convertedWord.preview;
+      document.body.appendChild(holder);
+      const range = document.createRange();
+      range.selectNodeContents(holder);
+      const sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(range);
+      const ok = document.execCommand("copy");
+      sel.removeAllRanges(); holder.remove();
+      if (!ok) throw new Error("execCommand copy failed");
+      setCopyStatus(okMsg);
+    }catch(err2){
+      /* 最後備援：選取預覽區，請老師自己按 Ctrl+C */
+      try{
+        const range = document.createRange();
+        range.selectNodeContents($("wordPreviewInner"));
+        const sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(range);
+      }catch(e){}
+      setCopyStatus("⚠ 自動複製失敗（瀏覽器擋住剪貼簿）。" +
+        "已幫你選取下方已轉好的格式，請按 Ctrl+C 複製，" +
+        "再貼到 Word 並選「保留來源格式」；" +
+        "也可以改用「下載 Word 檔（.docx，備援）」。", true);
+    }
+  }finally{
+    btn.disabled = false; btn.textContent = oldText;
+  }
+}
+/* 題目改了就標示已轉格式過期，避免複製到舊版 */
+function markWordStale(){
+  if (!convertedWord) return;
+  convertedWord = null;
+  if (!$("wordPanel").hidden)
+    setCopyStatus("⚠ 題目已修改，下面是舊版格式，" +
+      "請重新按「轉成 Word 檔」再複製。", true);
+}
+/* ===== 渲染整份試卷 ===== */
+function render(){
+  const fsPt = parseFloat($("fontSize").value);
+  const rows = LAYOUT[$("fontSize").value].rows;
+  /* 同步 CSS 變數，確保切欄字數與欄高一致 */
+  document.documentElement.style.setProperty("--fs", fsPt + "pt");
+  document.documentElement.style.setProperty("--rows", rows);
+
+  const blocks = parseInput($("input").value);
+  const qCount = blocks.filter(b => b.type === "q").length;
+  const pages = paginate(blocks, rows, fsPt);
+  const title = vhtml($("examTitle").value.trim() || "國語評量卷");
+  const sub = vhtml($("examSub").value.trim());
+
+  $("pages").innerHTML = pages.map((bands, pi) =>
+    '<div class="page">' +
+      '<aside class="title-col">' +
+        '<div class="t-main">' + title + "</div>" +
+        (sub ? '<div class="t-sub">' + sub + "</div>" : "") +
+        '<div class="t-info">班級＿＿＿　座號＿＿＿　姓名＿＿＿＿＿</div>' +
+      "</aside>" +
+      '<div class="bands">' +
+        bands.map(cols =>
+          '<div class="band">' + cols.join("") + "</div>").join("") +
+      "</div>" +
+      '<div class="page-num">' + (pi + 1) + "</div>" + /* 左下角方框頁碼 */
+    "</div>"
+  ).join("");
+  $("status").textContent =
+    "共 " + qCount + " 題、" + pages.length + " 頁（B4 橫向）";
+  try{ localStorage.setItem("guoyu-exam-draft", $("input").value); }catch(e){}
+}
+
+/* ===== 事件與初始化 ===== */
+$("btnConvertWord").addEventListener("click", convertWord);
+$("btnCopyWord").addEventListener("click", copyWord);
+$("input").addEventListener("input", markWordStale);
+$("btnRender").addEventListener("click", render);
+$("btnWord").addEventListener("click", downloadWord);
+$("btnWordSaveAs").addEventListener("click", saveWordAs);
+/* 任何未攔截錯誤都顯示出來，不要靜默沒反應 */
+window.addEventListener("error", e =>
+  setStatus("⚠ 發生錯誤：" + (e.message || "未知錯誤") +
+    "，請重新整理後再試。", true));
+$("btnSample").addEventListener("click", () => {
+  $("input").value = SAMPLE; markWordStale(); render();
+});
+$("fontSize").addEventListener("change", () => {
+  markWordStale(); render();
+});
+$("examTitle").addEventListener("input", render);
+$("examSub").addEventListener("input", render);
+$("chkGuides").addEventListener("change", e =>
+  document.body.classList.toggle("show-guides", e.target.checked));
+/* 攔截試卷預覽複製：直接貼到 Word 必跑版，
+   改放提示文字並提醒走「轉成 Word 檔」→「複製」流程 */
+$("pages").addEventListener("copy", e => {
+  e.preventDefault();
+  if (e.clipboardData) e.clipboardData.setData("text/plain",
+    "請不要直接複製試卷預覽貼到 Word（版型會跑掉），" +
+    "請回工具按「轉成 Word 檔」，再按「複製」。");
+  $("status").textContent =
+    "⚠ 不要直接複製試卷預覽，會跑版；請按「轉成 Word 檔」→「複製」。";
+  window.scrollTo({top:0, behavior:"smooth"});
+});
+
+/* 開檔先載入上次草稿，沒有就載入範例題 */
+let draft = null;
+try{ draft = localStorage.getItem("guoyu-exam-draft"); }catch(e){}
+$("input").value = draft || SAMPLE;
+render();
+</script>
+</body>
+</html>
